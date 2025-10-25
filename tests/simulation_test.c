@@ -4,6 +4,35 @@
 #include <string.h>
 #include <pthread.h>
 #include <unistd.h>
+#include <assert.h>
+
+void test_crc_logic() {
+    printf("--- Testing CRC-16 Logic ---\n");
+    
+    rdt_packet_t pkt;
+    memset(&pkt, 0, sizeof(pkt));
+    
+    pkt.seq_num = 1;
+    pkt.data_length = 5;
+    memcpy(pkt.data, "TEST", 5);
+    
+    uint32_t original_crc = rdt_calculate_checksum(&pkt);
+    printf("Original CRC: 0x%04X\n", original_crc);
+    
+    // Test Single Bit Flip in Data
+    pkt.data[0] ^= 0x01; // Flip first bit
+    uint32_t corrupted_crc = rdt_calculate_checksum(&pkt);
+    printf("Corrupted CRC: 0x%04X\n", corrupted_crc);
+    
+    if (original_crc == corrupted_crc) {
+        fprintf(stderr, "CRC Check FAILED: Bit flip not detected!\n");
+        exit(1);
+    } else {
+        printf("CRC Check PASSED: Bit flip detected.\n");
+    }
+    
+    printf("----------------------------\n");
+}
 
 void* run_receiver(void* arg) {
     (void)arg;
@@ -58,6 +87,8 @@ void* run_sender(void* arg) {
 }
 
 int main() {
+    test_crc_logic();
+
     printf("Starting Threaded RDT Stop-and-Wait Test (C Implementation)\n");
     printf("Simulating 20%% Packet Loss and 20%% Bit Corruption\n");
     

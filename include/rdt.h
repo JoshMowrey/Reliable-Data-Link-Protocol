@@ -56,4 +56,7 @@ void rdt_set_loss_probability(rdt_protocol_t* protocol, double probability);
 void rdt_set_corruption_probability(rdt_protocol_t* protocol, double probability);
 void rdt_set_timeout(rdt_protocol_t* protocol, int milliseconds);
 
+// Exposed for testing
+uint32_t rdt_calculate_checksum(const rdt_packet_t* pkt);
+
 #endif // RDT_H

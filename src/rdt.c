@@ -89,7 +89,7 @@ static uint16_t crc16_update(uint16_t crc, const uint8_t* data, size_t len) {
     return crc;
 }
 
-static uint32_t calculate_checksum(const rdt_packet_t* pkt) {
+uint32_t rdt_calculate_checksum(const rdt_packet_t* pkt) {
     // NOTE: Switched from simple summation to CRC-16.
     // The previous summation algorithm was insufficient for detecting
     // certain burst errors. CRC-16 provides robust 100% detection for
@@ -142,7 +142,7 @@ int rdt_send(rdt_protocol_t* protocol, const char* data, size_t length) {
     pkt.data_length = length;
     memcpy(pkt.data, data, length);
     
-    pkt.checksum = calculate_checksum(&pkt);
+    pkt.checksum = rdt_calculate_checksum(&pkt);
 
     while (1) {
         rdt_packet_t to_send = pkt;
@@ -185,7 +185,7 @@ static int wait_for_ack(rdt_protocol_t* protocol, int seq_num) {
 
         uint32_t received_checksum = ack_pkt.checksum;
         ack_pkt.checksum = 0;
-        if (calculate_checksum(&ack_pkt) != received_checksum) {
+        if (rdt_calculate_checksum(&ack_pkt) != received_checksum) {
             printf("[RDT] Received corrupted ACK.\n");
             continue;
         }
@@ -203,7 +203,7 @@ static void send_ack(rdt_protocol_t* protocol, int seq_num) {
     ack.ack_num = seq_num;
     ack.data_length = 0;
     
-    ack.checksum = calculate_checksum(&ack);
+    ack.checksum = rdt_calculate_checksum(&ack);
     
     if (should_drop(protocol)) {
          printf("[RDT] SIMULATION: Dropped ACK.\n");
@@ -232,7 +232,7 @@ int rdt_receive(rdt_protocol_t* protocol, char* buffer, size_t buffer_size) {
             uint32_t received_checksum = pkt.checksum;
             pkt.checksum = 0;
             
-            if (calculate_checksum(&pkt) != received_checksum) {
+            if (rdt_calculate_checksum(&pkt) != received_checksum) {
                 printf("[RDT] Received corrupted packet. Dropping.\n");
                 continue; 
             }
