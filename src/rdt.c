@@ -75,24 +75,38 @@ void rdt_set_timeout(rdt_protocol_t* protocol, int milliseconds) {
     if (protocol) protocol->timeout_ms = milliseconds;
 }
 
+// Helper for CRC-16 calculation (Polynomial: 0x8005)
+static uint16_t crc16_update(uint16_t crc, const uint8_t* data, size_t len) {
+    for (size_t i = 0; i < len; ++i) {
+        crc ^= (uint16_t)data[i] << 8;
+        for (int j = 0; j < 8; ++j) {
+            if (crc & 0x8000)
+                crc = (crc << 1) ^ 0x8005;
+            else
+                crc <<= 1;
+        }
+    }
+    return crc;
+}
+
 static uint32_t calculate_checksum(const rdt_packet_t* pkt) {
-    uint32_t sum = 0;
-    sum += pkt->seq_num;
-    sum += pkt->ack_num;
-    sum += pkt->flags;
-    sum += pkt->data_length;
+    // NOTE: Switched from simple summation to CRC-16.
+    // The previous summation algorithm was insufficient for detecting
+    // certain burst errors. CRC-16 provides robust 100% detection for
+    // single-bit errors and better coverage for burst corruptions.
     
-    const uint16_t* ptr = (const uint16_t*)pkt->data;
-    size_t len = pkt->data_length;
+    uint16_t crc = 0;
     
-    for (size_t i = 0; i < len / 2; ++i) {
-        sum += ptr[i];
+    crc = crc16_update(crc, (const uint8_t*)&pkt->seq_num, sizeof(pkt->seq_num));
+    crc = crc16_update(crc, (const uint8_t*)&pkt->ack_num, sizeof(pkt->ack_num));
+    crc = crc16_update(crc, (const uint8_t*)&pkt->flags, sizeof(pkt->flags));
+    crc = crc16_update(crc, (const uint8_t*)&pkt->data_length, sizeof(pkt->data_length));
+    
+    if (pkt->data_length > 0) {
+        crc = crc16_update(crc, (const uint8_t*)pkt->data, pkt->data_length);
     }
-    if (len % 2) {
-        sum += ((uint8_t*)pkt->data)[len - 1];
-    }
     
-    return sum;
+    return (uint32_t)crc;
 }
 
 static void apply_corruption(rdt_protocol_t* protocol, rdt_packet_t* pkt) {
